@@ -1,0 +1,30 @@
+{
+  "name": "pl-analytics-dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "next": "16.5.2",
+    "react": "19.2.9",
+    "react-dom": "19.2.9",
+    "recharts": "2.15.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.1.8",
+    "@types/node": "22.15.29",
+    "@types/react": "19.1.6",
+    "@types/react-dom": "19.1.5",
+    "eslint": "9.28.0",
+    "eslint-config-next": "16.5.2",
+    "tailwindcss": "4.1.8",
+    "typescript": "5.8.3",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,94 @@
+name: CI and Cloudflare Pages CD
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  python-ci:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.10
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install pinned Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.lock
+          python -m pip install --no-deps --no-build-isolation -e .
+
+      - name: Run Ruff lint
+        run: python -m ruff check .
+
+      - name: Run fixture-only pytest suite
+        run: python -m pytest -q
+
+  dashboard-ci:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dashboard
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Lint dashboard
+        run: npm run lint
+
+      - name: Typecheck dashboard
+        run: npm run typecheck
+
+      - name: Test dashboard
+        run: npm run test
+
+      - name: Build static dashboard
+        run: npm run build
+
+      - name: Upload static export artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-out
+          path: dashboard/out
+          if-no-files-found: error
+
+  deploy:
+    needs: [python-ci, dashboard-ci]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Download built dashboard
+        uses: actions/download-artifact@v4
+        with:
+          name: dashboard-out
+          path: dashboard/out
+
+      - name: Deploy to Cloudflare Pages (Direct Upload)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx --yes wrangler@4.173.1 pages deploy dashboard/out \
+            --project-name "${{ vars.CLOUDFLARE_PAGES_PROJECT }}" \
+            --branch main \
+            --commit-hash "${{ github.sha }}"
